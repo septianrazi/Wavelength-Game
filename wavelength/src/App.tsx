@@ -4,8 +4,8 @@ import ClueInput from "./ClueInput";
 import GuessDial from "./GuessDial";
 import { evaluateScore, SCORE_ZONES, type ScoreDefinition } from "./scoring";
 import ScoringScreen from "./ScoringScreen";
-type Phase = "turn_setup" | "clue" | "guess" | "score" | "gameOver";
-type RoundPhase = "turn_setup" | "clue" | "guess" | "score" | "gameOver";
+type GamePhase = "game_setup" | "playing" | "gameOver";
+type RoundPhase = "turn_setup" | "clue" | "guess" | "score";
 type ScoreResult = "bullseye" | "close" | "near" | "miss";
 
 export type Player = {
@@ -21,7 +21,7 @@ type TurnState = {
 };
 
 type GameState = {
-  phase: Phase;
+  phase: GamePhase;
   players: Player[];
   winner: Player | null;
   turnState: TurnState;
@@ -40,7 +40,7 @@ export default function App() {
   const WINNING_SCORE = 3;
 
   const initialGameState: GameState = {
-    phase: "turn_setup",
+    phase: "game_setup",
     players: [
       { id: 1, name: "Player 1", score: 0 },
       { id: 2, name: "Player 2", score: 0 },
@@ -68,8 +68,8 @@ export default function App() {
 
   // const [roundScore, setRoundScore] = useState<ScoreDefinition | null>(null);
 
-  const isClueGiverPhase = gameState.phase === "clue";
-  const isGuessPhase = gameState.phase === "guess";
+  const isClueGiverPhase = roundState.roundPhase === "clue";
+  const isGuessPhase = roundState.roundPhase === "guess";
   const activeClueGiver = gameState.players[gameState.turnState.clueGiverIndex];
   const activeGuesser = gameState.players[gameState.turnState.guesserIndex];
 
@@ -87,11 +87,6 @@ export default function App() {
     ) {
       console.log("calculating score");
       let scoreDef = evaluateScore(target, guess);
-
-      setRoundState((prev) => ({
-        ...prev,
-        roundScore: scoreDef,
-      }));
 
       setGameState((prev) => {
         const updatedPlayers = prev.players.map((player, index) =>
@@ -115,10 +110,15 @@ export default function App() {
         return {
           ...prev,
           players: updatedPlayers,
-          phase: "score",
           winner: hasWinner ? topPlayers[0] : null,
         };
       });
+
+      setRoundState((prev) => ({
+        ...prev,
+        roundScore: scoreDef,
+        roundPhase: "score",
+      }));
     }
   }
 
@@ -175,11 +175,6 @@ export default function App() {
       roundScore: null,
       hasScoredRound: false,
     });
-
-    setGameState((prev) => ({
-      ...prev,
-      phase: "turn_setup",
-    }));
   }
 
   // Change to the next Turn
@@ -200,7 +195,7 @@ export default function App() {
   function resetGame() {
     resetBoard();
     setGameState({
-      phase: "turn_setup",
+      phase: "game_setup",
       players: [
         { id: 1, name: "Player 1", score: 0 },
         { id: 2, name: "Player 2", score: 0 },
@@ -223,11 +218,6 @@ export default function App() {
       target: randNum,
       roundPhase: "clue",
     }));
-
-    setGameState((prev) => ({
-      ...prev,
-      phase: "clue",
-    }));
   }
 
   //Sets the clue for the clue phase and moves to the Guess Phase
@@ -237,29 +227,19 @@ export default function App() {
       clue: clueInput,
       roundPhase: "guess",
     }));
-
-    setGameState((prev) => ({
-      ...prev,
-      phase: "guess",
-    }));
   }
 
   // Determines the Guess for the guess phase and moves onto the scoring phase
   function setGuess(guessInput: number) {
-    setRoundState((prev) => ({
-      ...prev,
-      guess: guessInput,
-      roundPhase: "score",
-    }));
-
     if (roundState.target !== null) {
       scoreRound(roundState.target, guessInput);
       console.log(roundState.roundScore);
     }
 
-    setGameState((prev) => ({
+    setRoundState((prev) => ({
       ...prev,
-      phase: "score",
+      guess: guessInput,
+      roundPhase: "score",
     }));
   }
 
@@ -283,21 +263,41 @@ export default function App() {
 
       <h3> Turn: {gameState.turnState.number} </h3>
       <SpectrumDisplay left="Hot" right="Cold" />
-      <p>Current phase: {gameState.phase}</p>
 
-      {/* SETUP PHASE */}
-      {gameState.phase === "turn_setup" && (
-        <button
-          onClick={() => {
-            setTarget();
-          }}
-        >
-          Start Round
-        </button>
+      {/* ROUND SETUP PHASE */}
+      {gameState.phase === "game_setup" && (
+        <div>
+          <h4>Game Setup </h4>
+          <button
+            onClick={() => {
+              setGameState((prev) => ({
+                ...prev,
+                phase: "playing",
+              }));
+            }}
+          >
+            Start Game
+          </button>
+        </div>
       )}
 
+      {gameState.phase === "playing" && (
+        <p>Current Round phase: {roundState.roundPhase}</p>
+      )}
+      {/* ROUND SETUP PHASE */}
+      {roundState.roundPhase === "turn_setup" &&
+        gameState.phase === "playing" && (
+          <button
+            onClick={() => {
+              setTarget();
+            }}
+          >
+            Start Round
+          </button>
+        )}
+
       {/* CLUE PHASE*/}
-      {gameState.phase === "clue" && (
+      {roundState.roundPhase === "clue" && gameState.phase === "playing" && (
         <div>
           <p> For: {activeClueGiver.name}</p>
           <p>🎯 Target: {roundState.target}</p>
@@ -307,7 +307,7 @@ export default function App() {
       )}
 
       {/* GUESS PHASE*/}
-      {gameState.phase === "guess" && (
+      {roundState.roundPhase === "guess" && gameState.phase === "playing" && (
         <div>
           <p> For: {activeGuesser.name}</p>
           <GuessDial onSubmitGuess={setGuess} />
@@ -315,7 +315,8 @@ export default function App() {
       )}
 
       {/* SCORE PHASE */}
-      {gameState.phase === "score" &&
+      {roundState.roundPhase === "score" &&
+        gameState.phase === "playing" &&
         roundState.target !== null &&
         roundState.roundScore !== null && (
           <ScoringScreen
