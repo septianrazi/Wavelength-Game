@@ -5,6 +5,7 @@ import GuessDial from "./GuessDial";
 import { evaluateScore, SCORE_ZONES, type ScoreDefinition } from "./scoring";
 import ScoringScreen from "./ScoringScreen";
 type Phase = "turn_setup" | "clue" | "guess" | "score" | "gameOver";
+type RoundPhase = "turn_setup" | "clue" | "guess" | "score" | "gameOver";
 type ScoreResult = "bullseye" | "close" | "near" | "miss";
 
 export type Player = {
@@ -19,48 +20,82 @@ type TurnState = {
   guesserIndex: number;
 };
 
+type GameState = {
+  phase: Phase;
+  players: Player[];
+  winner: Player | null;
+  turnState: TurnState;
+};
+
+type RoundState = {
+  roundPhase: RoundPhase;
+  clue: string;
+  guess: number;
+  target: number | null;
+  hasScoredRound: boolean;
+  roundScore: ScoreDefinition | null;
+};
+
 export default function App() {
   const WINNING_SCORE = 3;
 
-  const [phase, setPhase] = useState<Phase>("turn_setup");
+  const initialGameState: GameState = {
+    phase: "turn_setup",
+    players: [
+      { id: 1, name: "Player 1", score: 0 },
+      { id: 2, name: "Player 2", score: 0 },
+    ],
 
-  const [target, setTarget] = useState<number | null>(null);
-  const [clue, setClue] = useState("");
-  const [guess, setGuess] = useState(50);
+    winner: null,
+    turnState: {
+      number: 1,
+      clueGiverIndex: 0,
+      guesserIndex: 1,
+    },
+  };
 
-  const [players, setPlayers] = useState<Player[]>([
-    { id: 1, name: "Player 1", score: 0 },
-    { id: 2, name: "Player 2", score: 0 },
-  ]);
+  const initialRoundState: RoundState = {
+    roundPhase: "turn_setup",
+    clue: "",
+    guess: 50,
+    target: null,
+    roundScore: null,
+    hasScoredRound: false,
+  };
 
-  const [turn, setTurn] = useState<TurnState>({
-    number: 1,
-    clueGiverIndex: 0,
-    guesserIndex: 1,
-  });
+  const [gameState, setGameState] = useState<GameState>(initialGameState);
+  const [roundState, setRoundState] = useState<RoundState>(initialRoundState);
 
-  const [roundScore, setRoundScore] = useState<ScoreDefinition | null>(null);
+  // const [roundScore, setRoundScore] = useState<ScoreDefinition | null>(null);
 
-  const isClueGiverPhase = phase === "clue";
-  const isGuessPhase = phase === "guess";
-  const activeClueGiver = players[turn.clueGiverIndex];
-  const activeGuesser = players[turn.guesserIndex];
+  const isClueGiverPhase = gameState.phase === "clue";
+  const isGuessPhase = gameState.phase === "guess";
+  const activeClueGiver = gameState.players[gameState.turnState.clueGiverIndex];
+  const activeGuesser = gameState.players[gameState.turnState.guesserIndex];
 
-  const scoringPlayerIndex = turn.clueGiverIndex;
-  const [hasScoredRound, setHasScoredRound] = useState(false);
+  const scoringPlayerIndex = gameState.turnState.clueGiverIndex;
+  // const [hasScoredRound, setHasScoredRound] = useState(false);
 
   // Effect caller called after each render when phase, hasscored, target etc changes
   // Calculates score, puts it on the correct player and finishes
+  function scoreRound(target: number, guess: number) {
+    if (
+      // gameState.phase === "score" &&
+      !roundState.hasScoredRound &&
+      target !== null &&
+      guess !== null
+    ) {
+      console.log("calculating score");
+      let scoreDef = evaluateScore(target, guess);
 
-  useEffect(() => {
-    if (phase === "score" && !hasScoredRound && target !== null) {
-      const scoreDef = evaluateScore(target, guess);
+      setRoundState((prev) => ({
+        ...prev,
+        roundScore: scoreDef,
+      }));
 
-      setRoundScore(scoreDef);
-
-      setPlayers((prevPlayers) => {
-        const updatedPlayers = prevPlayers.map((player, index) =>
-          index === turn.clueGiverIndex
+      setGameState((prev) => {
+        const updatedPlayers = prev.players.map((player, index) =>
+          index === prev.turnState.clueGiverIndex
             ? {
                 ...player,
                 score: player.score + scoreDef.points,
@@ -72,65 +107,30 @@ export default function App() {
         const topScore = Math.max(...updatedPlayers.map((p) => p.score));
         const topPlayers = updatedPlayers.filter((p) => p.score === topScore);
 
-        if (
+        const hasWinner =
           topScore >= WINNING_SCORE &&
           topPlayers.length === 1 &&
-          turn.number % 2 === 0
-        ) {
-          setPhase("gameOver");
-        }
+          prev.turnState.number % 2 === 0;
 
-        return updatedPlayers;
+        return {
+          ...prev,
+          players: updatedPlayers,
+          phase: "score",
+          winner: hasWinner ? topPlayers[0] : null,
+        };
       });
-
-      setHasScoredRound(true);
     }
-  }, [phase, hasScoredRound, target, guess, turn.clueGiverIndex]);
+  }
 
   const winner = (() => {
-    const topScore = Math.max(...players.map((p) => p.score));
-    const topPlayers = players.filter((p) => p.score === topScore);
+    const topScore = Math.max(...gameState.players.map((p) => p.score));
+    const topPlayers = gameState.players.filter((p) => p.score === topScore);
 
     return topScore >= WINNING_SCORE && topPlayers.length === 1
       ? topPlayers[0]
       : null;
   })();
 
-  //sdfaaaaaaaaaaaaaaa
-  //asdfffffffffff
-  //adsfffffffffffff
-
-  // useEffect(() => {
-  //   if (phase === "score" && !hasScoredRound && target !== null) {
-  //     const scoreDef = evaluateScore(target, guess);
-
-  //     setRoundScore(scoreDef);
-
-  //     setPlayers((prev) =>
-  //       prev.map((player, index) =>
-  //         index === turn.clueGiverIndex
-  //           ? { ...player, score: player.score + scoreDef.points }
-  //           : player
-  //       )
-  //     );
-
-  //     setHasScoredRound(true);
-  //   }
-  // }, [phase, hasScoredRound, target, guess, turn.clueGiverIndex]);
-
-  // const topScore = Math.max(...players.map((p) => p.score));
-  // const topPlayers = players.filter((p) => p.score === topScore);
-  // const winner =
-  //   topScore >= WINNING_SCORE && topPlayers.length === 1
-  //     ? topPlayers[0]
-  //     : undefined;
-
-  // useEffect(() => {
-  //   console.log("winner " + winner);
-  //   if (phase === "score" && turn.number % 2 === 0 && winner) {
-  //     setPhase("gameOver");
-  //   }
-  // }, [phase, winner]);
   // --------------------
   // FUNCTIONS
   // --------------------
@@ -138,7 +138,6 @@ export default function App() {
   // Returns random number target between 0 to 100.
   function getRandomTarget(): number {
     const randomTarget = Math.floor(Math.random() * 101);
-    console.log(randomTarget);
     return randomTarget;
   }
 
@@ -168,19 +167,31 @@ export default function App() {
 
   // Resets the Board for the next turn
   function resetBoard() {
-    setClue("");
-    setGuess(50);
-    setTarget(null);
-    setPhase("turn_setup");
-    setHasScoredRound(false);
+    setRoundState({
+      roundPhase: "turn_setup",
+      clue: "",
+      guess: 50,
+      target: null,
+      roundScore: null,
+      hasScoredRound: false,
+    });
+
+    setGameState((prev) => ({
+      ...prev,
+      phase: "turn_setup",
+    }));
   }
 
   // Change to the next Turn
   function changeTurn() {
-    setTurn((prev) => ({
-      number: prev.number + 1,
-      clueGiverIndex: (prev.clueGiverIndex + 1) % players.length,
-      guesserIndex: prev.clueGiverIndex,
+    setGameState((prev) => ({
+      ...prev,
+      turnState: {
+        number: prev.turnState.number + 1,
+        clueGiverIndex:
+          (prev.turnState.clueGiverIndex + 1) % prev.players.length,
+        guesserIndex: prev.turnState.clueGiverIndex,
+      },
     }));
     resetBoard();
   }
@@ -188,12 +199,79 @@ export default function App() {
   // Resets the Game
   function resetGame() {
     resetBoard();
-    setTurn({
-      number: 1,
-      clueGiverIndex: 0,
-      guesserIndex: 1,
+    setGameState({
+      phase: "turn_setup",
+      players: [
+        { id: 1, name: "Player 1", score: 0 },
+        { id: 2, name: "Player 2", score: 0 },
+      ],
+
+      winner: null,
+      turnState: {
+        number: 1,
+        clueGiverIndex: 0,
+        guesserIndex: 1,
+      },
     });
-    setPlayers((prev) => prev.map((p) => ({ ...p, score: 0 })));
+  }
+
+  // Sets the Target for the Setup Phase and moves to the Clue Phase
+  function setTarget() {
+    const randNum = getRandomTarget();
+    setRoundState((prev) => ({
+      ...prev,
+      target: randNum,
+      roundPhase: "clue",
+    }));
+
+    setGameState((prev) => ({
+      ...prev,
+      phase: "clue",
+    }));
+  }
+
+  //Sets the clue for the clue phase and moves to the Guess Phase
+  function setClue(clueInput: string) {
+    setRoundState((prev) => ({
+      ...prev,
+      clue: clueInput,
+      roundPhase: "guess",
+    }));
+
+    setGameState((prev) => ({
+      ...prev,
+      phase: "guess",
+    }));
+  }
+
+  // Determines the Guess for the guess phase and moves onto the scoring phase
+  function setGuess(guessInput: number) {
+    setRoundState((prev) => ({
+      ...prev,
+      guess: guessInput,
+      roundPhase: "score",
+    }));
+
+    if (roundState.target !== null) {
+      scoreRound(roundState.target, guessInput);
+      console.log(roundState.roundScore);
+    }
+
+    setGameState((prev) => ({
+      ...prev,
+      phase: "score",
+    }));
+  }
+
+  function checkWinnerOrChangeTurn() {
+    if (gameState.winner !== null) {
+      setGameState((prev) => ({
+        ...prev,
+        phase: "gameOver",
+      }));
+    } else {
+      changeTurn();
+    }
   }
 
   // -------
@@ -203,16 +281,15 @@ export default function App() {
     <div style={{ padding: 40 }}>
       <h1>Wavelength</h1>
 
-      <h3> Turn: {turn.number} </h3>
+      <h3> Turn: {gameState.turnState.number} </h3>
       <SpectrumDisplay left="Hot" right="Cold" />
-      <p>Current phase: {phase}</p>
+      <p>Current phase: {gameState.phase}</p>
 
       {/* SETUP PHASE */}
-      {phase === "turn_setup" && (
+      {gameState.phase === "turn_setup" && (
         <button
           onClick={() => {
-            setTarget(getRandomTarget());
-            setPhase("clue");
+            setTarget();
           }}
         >
           Start Round
@@ -220,55 +297,47 @@ export default function App() {
       )}
 
       {/* CLUE PHASE*/}
-      {phase === "clue" && (
+      {gameState.phase === "clue" && (
         <div>
           <p> For: {activeClueGiver.name}</p>
-          <p>🎯 Target: {target}</p>
+          <p>🎯 Target: {roundState.target}</p>
 
-          <ClueInput
-            clue={clue}
-            onClueChange={setClue}
-            onSubmit={() => setPhase("guess")}
-            isClueGiverPhase={isClueGiverPhase}
-          />
+          <ClueInput onSubmit={setClue} isClueGiverPhase={isClueGiverPhase} />
         </div>
       )}
 
       {/* GUESS PHASE*/}
-      {phase === "guess" && (
+      {gameState.phase === "guess" && (
         <div>
           <p> For: {activeGuesser.name}</p>
-          <GuessDial
-            guess={guess}
-            onGuessChange={setGuess}
-            onSubmitGuess={() => setPhase("score")}
-          />
+          <GuessDial onSubmitGuess={setGuess} />
         </div>
       )}
 
       {/* SCORE PHASE */}
-      {phase === "score" && target !== null && roundScore !== null && (
-        <ScoringScreen
-          clue={clue}
-          target={target}
-          guess={guess}
-          score={roundScore}
-          players={players}
-          scoredPlayerIndex={scoringPlayerIndex}
-          onNextRound={changeTurn}
-          winner={winner}
-        />
-      )}
+      {gameState.phase === "score" &&
+        roundState.target !== null &&
+        roundState.roundScore !== null && (
+          <ScoringScreen
+            clue={roundState.clue}
+            target={roundState.target}
+            guess={roundState.guess}
+            score={roundState.roundScore}
+            players={gameState.players}
+            scoredPlayerIndex={scoringPlayerIndex}
+            onNextRound={checkWinnerOrChangeTurn}
+          />
+        )}
 
       {/* GAME OVER PHASE */}
-      {phase === "gameOver" && winner && (
+      {gameState.phase === "gameOver" && winner && (
         <div>
           <h2>🏆 Game Over</h2>
           <h3>{winner.name} wins!</h3>
 
           <h4>Final Scores</h4>
           <ul>
-            {players.map((player) => (
+            {gameState.players.map((player) => (
               <li key={player.id}>
                 {player.name}: {player.score}
               </li>

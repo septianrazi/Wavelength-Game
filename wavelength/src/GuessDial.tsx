@@ -1,25 +1,29 @@
+import React from "react";
+
 type Props = {
-  guess: number;
-  onGuessChange: (value: number) => void;
-  onSubmitGuess: () => void;
+  initialGuess?: number;
+  onSubmitGuess: (guess: number) => void;
 };
 
-export default function GuessDial({
-  guess,
-  onGuessChange,
-  onSubmitGuess,
-}: Props) {
+export default function GuessDial({ initialGuess = 50, onSubmitGuess }: Props) {
+  const [localGuess, setLocalGuess] = React.useState(initialGuess);
+
+  function handleSubmit() {
+    onSubmitGuess(localGuess);
+  }
+
   return (
     <div>
       <input
         type="range"
         min={0}
         max={100}
-        value={guess}
-        onChange={(e) => onGuessChange(Number(e.target.value))}
+        value={localGuess}
+        onChange={(e) => setLocalGuess(Number(e.target.value))}
+        // disabled={disabled}
       />
-      <p>Guess: {guess}</p>
-      <button onClick={onSubmitGuess}>Lock In Guess</button>
+      <p>Guess: {localGuess}</p>
+      <button onClick={handleSubmit}>Lock In Guess</button>
     </div>
   );
 }

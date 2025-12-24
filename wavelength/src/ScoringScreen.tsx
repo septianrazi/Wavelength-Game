@@ -7,7 +7,6 @@ type ScoringScreenProps = {
   guess: number;
   score: ScoreDefinition;
   players: Player[];
-  winner: Player | undefined | null;
   scoredPlayerIndex: number;
   onNextRound: () => void;
 };
@@ -20,7 +19,6 @@ export default function ScoringScreen({
   players,
   scoredPlayerIndex,
   onNextRound,
-  winner,
 }: ScoringScreenProps) {
   const result = score;
   const resultZone = result.zone;
