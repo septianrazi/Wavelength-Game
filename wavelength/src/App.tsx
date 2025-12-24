@@ -122,15 +122,6 @@ export default function App() {
     }
   }
 
-  const winner = (() => {
-    const topScore = Math.max(...gameState.players.map((p) => p.score));
-    const topPlayers = gameState.players.filter((p) => p.score === topScore);
-
-    return topScore >= WINNING_SCORE && topPlayers.length === 1
-      ? topPlayers[0]
-      : null;
-  })();
-
   // --------------------
   // FUNCTIONS
   // --------------------
@@ -331,10 +322,10 @@ export default function App() {
         )}
 
       {/* GAME OVER PHASE */}
-      {gameState.phase === "gameOver" && winner && (
+      {gameState.phase === "gameOver" && gameState.winner && (
         <div>
           <h2>🏆 Game Over</h2>
-          <h3>{winner.name} wins!</h3>
+          <h3>{gameState.winner.name} wins!</h3>
 
           <h4>Final Scores</h4>
           <ul>
